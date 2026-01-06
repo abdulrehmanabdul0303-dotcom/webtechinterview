@@ -1,13 +1,13 @@
 from rest_framework import generics, permissions, status
 from rest_framework.views import APIView
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from django.db.models import Count, Q
 from django.contrib.auth.models import User
 
 from .models import Task
 from .serializers import TaskSerializer, TaskStatusUpdateSerializer
+from .permissions import IsOwner
 
 
 class TaskListCreateView(generics.ListCreateAPIView):
@@ -22,40 +22,26 @@ class TaskListCreateView(generics.ListCreateAPIView):
 
 
 class TaskStatusUpdateView(generics.UpdateAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsOwner]
     serializer_class = TaskStatusUpdateSerializer
     queryset = Task.objects.all()
     http_method_names = ["patch", "put"]
 
-    def get_object(self):
-        task = super().get_object()  # 404 if not exist
-        if task.user_id != self.request.user.id:
-            raise PermissionDenied("You do not have permission to update this task.")
-        return task
-
     def update(self, request, *args, **kwargs):
-        # update status using TaskStatusUpdateSerializer
-        response = super().update(request, *args, **kwargs)
-        # return FULL task after update
+        super().update(request, *args, **kwargs)
+        # Return the full updated task representation
         task = self.get_object()
         return Response(TaskSerializer(task).data, status=status.HTTP_200_OK)
 
 
 class TaskDetailView(generics.RetrieveUpdateDestroyAPIView):
     """
-    GET /api/tasks/<id>/        -> retrieve single task (owner only)
-    PUT/PATCH /api/tasks/<id>/  -> update title/description/status (owner only)
-    DELETE /api/tasks/<id>/     -> delete (owner only)
+    CRUD for single task. Restricted to owner.
     """
     serializer_class = TaskSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsOwner]
     queryset = Task.objects.all()
 
-    def get_object(self):
-        task = super().get_object()  # 404 if not exist
-        if task.user_id != self.request.user.id:
-            raise PermissionDenied("You do not have permission to access this task.")
-        return task
 
 class AdminTaskSummaryView(APIView):
     permission_classes = [IsAdminUser]
