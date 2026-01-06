@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=task_manager_db
+      - POSTGRES_USER=task_user
+      - POSTGRES_PASSWORD=your_password_here
+    ports:
+      - "5432:5432"
+
+  web:
+    build: .
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgres://task_user:your_password_here@db:5432/task_manager_db
+      - SECRET_KEY=django-insecure-secret-key-for-dev
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
